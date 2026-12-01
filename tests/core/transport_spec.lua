@@ -18,12 +18,13 @@ describe('the Neovim-to-rex boundary', function()
     h.restore()
   end)
 
-  it('runs one `rex do` per keypress, in my session, never starting a server', function()
+  it('runs one `rex do` per keypress, in the session holding my pane, never starting a server', function()
     local rex = h.rex('nested-4pane', ids.A)
     backend.move('right', {})
     assert.are.equal(1, #rex.argv)
     local argv = rex.argv[1]
-    assert.are.same({ 'rex', '--autostart=false', 'do', '-s', h.SESSION, '-e' }, vim.list_slice(argv, 1, 6))
+    -- Rex accepts a block id wherever a session goes
+    assert.are.same({ 'rex', '--autostart=false', 'do', '-s', ids.A, '-e' }, vim.list_slice(argv, 1, 6))
     assert.are.equal('--args', argv[8])
     assert.are.equal(9, #argv)
     local layout = argv[7]:match('^return dofile%("(.-)"%)%.handle%(rex, rex%.args%)$')
@@ -54,8 +55,7 @@ describe('the Neovim-to-rex boundary', function()
     local rex = h.rex('nested-4pane', ids.A)
     vim.env.REX_BLOCK = nil
     assert.is_false(backend.move('right', {}))
-    vim.env.REX_BLOCK = ids.A
-    vim.env.REX_SESSION = ''
+    vim.env.REX_BLOCK = ''
     assert.is_false(backend.resize('right', {}))
     assert.are.same({}, rex.argv)
   end)
@@ -155,32 +155,27 @@ describe('detect()', function()
     h.restore()
   end)
 
-  it('is true in a Rex pane with `rex` on $PATH', function()
+  it('is true in a Rex pane, which sets $REX_BLOCK, with `rex` on $PATH', function()
     vim.env.PATH = bin
-    vim.env.REX_SESSION = h.SESSION
     vim.env.REX_BLOCK = ids.A
     assert.is_true(backend.detect())
   end)
 
-  it('is false without $REX_SESSION or $REX_BLOCK', function()
+  it('is false without $REX_BLOCK', function()
     vim.env.PATH = bin
-    vim.env.REX_SESSION = h.SESSION
     assert.is_false(backend.detect())
-    vim.env.REX_SESSION = nil
-    vim.env.REX_BLOCK = ids.A
+    vim.env.REX_BLOCK = ''
     assert.is_false(backend.detect())
   end)
 
   it('is false without `rex` on $PATH', function()
     vim.env.PATH = vim.fn.tempname()
-    vim.env.REX_SESSION = h.SESSION
     vim.env.REX_BLOCK = ids.A
     assert.is_false(backend.detect())
   end)
 
   it('checks the configured `bin`, whatever `rex` is on $PATH', function()
     local mine = executable(vim.fn.tempname() .. '/rex-beta')
-    vim.env.REX_SESSION = h.SESSION
     vim.env.REX_BLOCK = ids.A
     vim.env.PATH = vim.fn.tempname()
     backend.setup({ bin = mine })
@@ -257,9 +252,9 @@ describe('health()', function()
 
   it('explains itself outside Rex without calling it', function()
     local rex = h.rex('nested-4pane', ids.A)
-    vim.env.REX_SESSION = nil
+    vim.env.REX_BLOCK = nil
     backend.health()
-    assert.is_true(reported('info', 'not running in a Rex pane'), vim.inspect(said))
+    assert.is_true(reported('info', '^info: %$REX_BLOCK is not set: .*not running in a Rex pane'), vim.inspect(said))
     assert.are.same({}, rex.argv)
   end)
 

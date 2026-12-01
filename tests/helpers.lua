@@ -8,8 +8,6 @@
 
 local M = {}
 
-M.SESSION = 'session:01a1f774-070b-7eb1-885a-5daddf289927'
-
 ---Block ids in the fixtures, see tests/fixtures/LAYOUT.txt.
 M.ids = {
   A = 'block:01a1f774-070c-71de-8ff7-c917287b2c3f',
@@ -179,7 +177,6 @@ function M.rex(view, block, opts)
     }
   end
 
-  vim.env.REX_SESSION = M.SESSION
   vim.env.REX_BLOCK = block
 
   ---the calls made with `method`
