@@ -264,7 +264,8 @@ describe('health()', function()
     assert.is_true(reported('ok', 'tab "main" %(floating layer, 1 panes%)'), vim.inspect(said))
   end)
 
-  it('reports a pane Rex does not know', function()
+  it('reports a pane that closed after Rex found its session', function()
+    -- the script sees a view without the pane, as when it closes mid-call
     h.rex('nested-4pane', 'block:01a1f774-0000-7000-8000-000000000000')
     backend.health()
     assert.is_true(reported('error', 'Rex does not know this pane'), vim.inspect(said))

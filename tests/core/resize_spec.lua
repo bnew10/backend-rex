@@ -137,7 +137,8 @@ describe('resize()', function()
     assert.are.same({}, rex.calls)
   end)
 
-  it('is not handled when Rex does not know my pane', function()
+  it('is not handled when my pane closed after Rex found its session', function()
+    -- the script sees a view without the pane, as when it closes mid-call
     local rex = h.rex('nested-4pane', 'block:01a1f774-0000-7000-8000-000000000000')
     assert.is_false(backend.resize('right', { amount = 3 }))
     assert.are.same({}, rex.calls)
