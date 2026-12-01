@@ -39,7 +39,7 @@ detected. If you also run Neovim outside Rex, silence that with `mux = { warn_if
 next to `backend`.
 
 With another multiplexer running inside a Rex pane, list its backend first, since tmux in a Rex pane
-still sees `$REX_SESSION` and `$REX_BLOCK`; the first backend that detects wins:
+still sees `$REX_BLOCK`; the first backend that detects wins:
 
 ```lua
 mux = { backend = { 'smart-splits-backend-tmux', 'smart-splits-backend-rex' } },
@@ -133,13 +133,14 @@ require('smart-splits-backend-rex').setup({
 Each move or resize that reaches Neovim's edge starts one process,
 
 ```sh
-rex --autostart=false do -s "$REX_SESSION" -e 'return dofile(".../layout.lua").handle(rex, rex.args)' --args '<request>'
+rex --autostart=false do -s "$REX_BLOCK" -e 'return dofile(".../layout.lua").handle(rex, rex.args)' --args '<request>'
 ```
 
-and waits for it. `lua/smart-splits-backend-rex/layout.lua` runs in the `rex` CLI's own Lua 5.1, not
-in Neovim: it reads `session.view`, finds the layer whose layout holds `$REX_BLOCK`, decides, acts,
-and prints `{"handled": true|false, ...}`. The request carries what only Neovim knows: the operation
-and direction, `at_edge`, the resize amount, the pane's size in cells and the cursor's cell.
+and waits for it. Rex takes the pane's block id wherever a session goes.
+`lua/smart-splits-backend-rex/layout.lua` runs in the `rex` CLI's own Lua 5.1, not in Neovim: it
+reads `session.view`, finds the layer whose layout holds `$REX_BLOCK`, decides, acts, and prints
+`{"handled": true|false, ...}`. The request carries what only Neovim knows: the operation and
+direction, `at_edge`, the resize amount, the pane's size in cells and the cursor's cell.
 
 **Moving** focuses the neighbour by block id with `session.focus_block`. The neighbours are the
 panes of the same layer that touch the edge being crossed and share some of it. Of several, the one
@@ -153,12 +154,12 @@ it, by `amount / (pane cells × split size / pane size)`. That is tmux's `resize
 stays within 0.05..0.95, and the clamp never moves a border against the key: a resize the clamp would
 turn into no move, or into a move the other way, is not handled.
 
-`detect()` checks `$REX_SESSION`, `$REX_BLOCK` and that `bin` is executable, and starts nothing. Every
-failure is "not handled" and core carries on as if there were no Rex pane that way; nothing raises.
-Failing to reach Rex at all (no Rex environment, no `rex`, a non-zero exit, the timeout, a reply that
-is not JSON) is a warning, since every edge then stops dead: core echoes each distinct message once,
-one line long, and logs every occurrence. An ordinary not-handled reply (an edge, a zoom, the clamp, a
-pane Rex no longer knows) is logged at debug level only.
+`detect()` checks `$REX_BLOCK` and that `bin` is executable, and starts nothing. Every failure is
+"not handled" and core carries on as if there were no Rex pane that way; nothing raises. Failing to
+reach Rex at all (no Rex environment, no `rex`, a non-zero exit, such as a `$REX_BLOCK` that Rex no
+longer knows, the timeout, a reply that is not JSON) is a warning, since every edge then stops dead:
+core echoes each distinct message once, one line long, and logs every occurrence. An ordinary
+not-handled reply (an edge, a zoom, the clamp) is logged at debug level only.
 
 ## Behaviour
 

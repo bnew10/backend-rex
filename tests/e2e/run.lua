@@ -31,7 +31,6 @@ local WATCHDOG_MS = 180000
 local RPC_TIMEOUT_MS = 10000
 
 -- this script may well run in a Rex pane; nothing may default to that session
-vim.env.REX_SESSION = nil
 vim.env.REX_BLOCK = nil
 
 ---`print` in `nvim -l` holds the newline back until the next message.
@@ -127,6 +126,9 @@ end
 local A, B, C, D, nv_block_env
 local chan, nv_pid
 local results = {}
+---the one warning a case provokes on purpose, which the last case lets through
+---@type string|nil
+local expected_warning
 
 ---Run Lua in the Neovim under test. An RPC cannot be cancelled, so one that
 ---has not answered in RPC_TIMEOUT_MS ends that Neovim, which closes the
@@ -413,13 +415,22 @@ local function cases()
     expect(api('session.view').revision == rev, 'resized past the clamp')
   end)
 
-  case('a bogus $REX_BLOCK: not handled, core splits Neovim instead', function()
-    nv('vim.env.REX_BLOCK = "block:01a1f774-0000-7000-8000-000000000000" require("e2e").setup("split")')
+  case('a bogus $REX_BLOCK: not handled, core splits Neovim instead, with a warning', function()
+    local bogus = 'block:01a1f774-0000-7000-8000-000000000000'
+    nv('vim.env.REX_BLOCK = ... require("e2e").setup("split")', bogus)
     local rev = api('session.view').revision
     press(CTRL.h)
     expect(focused() == B, 'focus moved to %s', focused())
     expect(api('session.view').revision == rev, 'the session changed')
     expect(wins() == 2, 'core did not fall back to a Neovim split')
+    -- `rex do -s` cannot find a session for a block Rex does not know: that
+    -- is failing to reach Rex, which warns
+    for _, line in ipairs(vim.fn.readfile(nv('return vim.env.E2E_LOG'))) do
+      if line:find(' WARN rex backend: ', 1, true) and line:find(bogus, 1, true) then
+        expected_warning = line
+      end
+    end
+    expect(expected_warning, 'core logged no warning naming %s', bogus)
   end)
 
   case(':checkhealth smart-splits reaches Rex', function()
@@ -522,9 +533,13 @@ local function cases()
     expect(got.shell_alt == true and math.abs(got.ratio - 0.515) < 1e-9, 'alt+l in A: %s', vim.inspect(got))
   end)
 
-  case('core logged no backend warnings or errors', function()
+  case('core logged no backend warnings or errors but the bogus $REX_BLOCK one', function()
     for _, line in ipairs(vim.fn.readfile(nv('return vim.env.E2E_LOG'))) do
-      expect(not line:find(' ERROR ') and not line:find(' WARN '), '%s', line)
+      if line == expected_warning then
+        expected_warning = nil -- that line once, no repeat of it
+      else
+        expect(not line:find(' ERROR ') and not line:find(' WARN '), '%s', line)
+      end
     end
   end)
 end

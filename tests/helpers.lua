@@ -192,7 +192,6 @@ end
 ---Undo `rex()` and the backend's options.
 function M.restore()
   vim.system = real_system
-  vim.env.REX_SESSION = nil
   vim.env.REX_BLOCK = nil
   require('smart-splits-backend-rex').setup()
 end

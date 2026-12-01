@@ -43,11 +43,12 @@ function M.setup(opts)
   M.config = vim.tbl_deep_extend('force', DEFAULTS, opts or {})
 end
 
----@param name string
+---The Rex pane this Neovim runs in. Rex sets `$REX_BLOCK` in every terminal it
+---starts, and a block id also names the session that holds it.
 ---@return string|nil
-local function env(name)
-  local value = vim.env[name]
-  return value ~= '' and value or nil
+local function my_block()
+  local block = vim.env.REX_BLOCK
+  return block ~= '' and block or nil
 end
 
 ---Through core's logger, when core is there to log to.
@@ -67,12 +68,12 @@ end
 ---@return table|nil reply
 ---@return string|nil why
 local function ask(req)
-  local session, block = env('REX_SESSION'), env('REX_BLOCK')
-  if not session or not block then
+  local block = my_block()
+  if not block then
     return nil, 'not in a Rex pane'
   end
   req.block = block
-  local argv = { M.config.bin, '--autostart=false', 'do', '-s', session, '-e', WRAPPER, '--args', vim.json.encode(req) }
+  local argv = { M.config.bin, '--autostart=false', 'do', '-s', block, '-e', WRAPPER, '--args', vim.json.encode(req) }
   local ran, result = pcall(function()
     return vim.system(argv, { text = true, timeout = M.config.timeout }):wait()
   end)
@@ -112,10 +113,10 @@ local function run(req)
   return reply.handled == true
 end
 
----Cheap and side-effect free: Rex sets both variables in every terminal it starts.
+---Cheap and side-effect free.
 ---@return boolean
 function M.detect()
-  return env('REX_SESSION') ~= nil and env('REX_BLOCK') ~= nil and vim.fn.executable(M.config.bin) == 1
+  return my_block() ~= nil and vim.fn.executable(M.config.bin) == 1
 end
 
 ---Move to the Rex pane across Neovim's edge. Core calls this only at that edge.
@@ -161,9 +162,9 @@ function M.health()
   else
     vim.health.ok(('`%s` is %s'):format(bin, rex))
   end
-  local session, block = env('REX_SESSION'), env('REX_BLOCK')
-  if not session or not block then
-    vim.health.info('$REX_SESSION or $REX_BLOCK is not set: this Neovim is not running in a Rex pane')
+  local block = my_block()
+  if not block then
+    vim.health.info('$REX_BLOCK is not set: this Neovim is not running in a Rex pane')
   else
     local start = vim.uv.hrtime()
     local reply, why = ask({ op = 'locate' })

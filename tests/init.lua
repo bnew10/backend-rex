@@ -8,7 +8,6 @@ vim.lsp.log.set_level('off')
 
 -- `just test` is often run from a Rex pane: without this the specs would drive
 -- the live session they were started from
-vim.env.REX_SESSION = nil
 vim.env.REX_BLOCK = nil
 
 -- core logs every backend call to a file in the user's own state directory, and
